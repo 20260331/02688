@@ -1,0 +1,76 @@
+services:
+  # MySQL 数据库
+  mysql:
+    build: ./database-mysql
+    container_name: travel-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root123456
+      MYSQL_DATABASE: travel_recommend
+      MYSQL_USER: travel_user
+      MYSQL_PASSWORD: travel123456
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - travel-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot123456"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Flask 后端
+  backend:
+    build: ./backend
+    container_name: travel-backend
+    restart: unless-stopped
+    environment:
+      FLASK_ENV: production
+      DATABASE_URL: mysql+pymysql://travel_user:travel123456@mysql:3306/travel_recommend?charset=utf8mb4
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-your-super-secret-jwt-key-change-in-production}
+      SECRET_KEY: ${SECRET_KEY:-your-flask-secret-key-change-in-production}
+      CORS_ORIGINS: http://localhost:8081,http://localhost:8082
+      LOG_DIR: /var/log/travel-recommend
+    volumes:
+      - backend_logs:/var/log/travel-recommend
+    ports:
+      - "8080:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - travel-network
+
+  # Vue 用户端前端
+  frontend-user:
+    build: ./frontend-user
+    container_name: travel-frontend-user
+    restart: unless-stopped
+    ports:
+      - "8081:80"
+    depends_on:
+      - backend
+    networks:
+      - travel-network
+
+  # Vue 管理端前端
+  frontend-admin:
+    build: ./frontend-admin
+    container_name: travel-frontend-admin
+    restart: unless-stopped
+    ports:
+      - "8082:80"
+    depends_on:
+      - backend
+    networks:
+      - travel-network
+
+networks:
+  travel-network:
+    driver: bridge
+
+volumes:
+  mysql_data:
+  backend_logs:
