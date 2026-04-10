@@ -17,7 +17,6 @@ def test_get_attraction_detail(client):
     """测试获取景点详情"""
     # 先获取列表拿到 id
     list_resp = client.get('/api/attractions?page=1&per_page=1')
-    list_resp.raise_for_status()
     items = list_resp.get_json()['data']['items']
     if not items:
         pytest.skip('无景点数据')
